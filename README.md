@@ -8,7 +8,7 @@ Jeu de soirée en équipes, pensé pour être projeté sur une télé ou un ordi
 
 ## Fonctionnalités
 
-- **Musique** : thèmes prêts à l'emploi (années 80, 2000, rap FR, rock…), playlists Deezer publiques (par lien ou par recherche), ou vos propres MP3.
+- **Musique** : thèmes prêts à l'emploi (années 80, 2000, rap FR, rock…) qui piochent dans des playlists Deezer du thème (les playlists officielles de Deezer en priorité), vos propres playlists Deezer publiques (par lien ou par recherche), ou vos propres MP3. Les morceaux déjà joués sont mémorisés pour éviter les répétitions, avec un bouton pour les oublier.
 - **Préparation du mix** : 2 à 8 pistes, point de départ réglable pour chaque morceau, cadenas pour garder une chanson quand on relance le tirage, volumes égalisés automatiquement et pré-écoute.
 - **En jeu** : `Entrée` pour valider une réponse (on tape ce que le joueur a dit et le jeu retrouve la piste, même avec des fautes), `Espace` pour mettre en pause.
 - **Score** : un morceau vaut autant de points qu'il reste de pistes dans le mix, donc le premier trouvé rapporte le plus. Podium à la fin de chaque manche.

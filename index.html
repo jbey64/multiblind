@@ -217,7 +217,7 @@ dialog h2{font-size:24px;font-weight:800;margin-bottom:6px}
   <div class="grid2">
     <div class="panel">
       <div class="ph"><span class="step">1</span><h2>Choisir la musique</h2></div>
-      <div class="lbl" style="margin-top:0">Thème (extraits Deezer de 30 s)</div>
+      <div class="lbl" style="margin-top:0">Thème : tirage dans des playlists Deezer (extraits de 30 s)</div>
       <div class="chips" id="themes"></div>
       <div class="lbl">Ajouter une playlist Deezer : colle son lien ou cherche-la par nom</div>
       <div class="row">
@@ -238,6 +238,7 @@ dialog h2{font-size:24px;font-weight:800;margin-bottom:6px}
       <div id="results"></div>
       <div class="row" style="margin-top:12px">
         <button class="ghost" id="filebtn" type="button">Ajouter mes MP3…</button>
+        <button class="ghost" id="forget" type="button" hidden></button>
         <input type="file" id="files" accept="audio/*" multiple hidden>
       </div>
       <div id="netwarn" class="warn" hidden></div>
@@ -333,6 +334,17 @@ const THEMES = {
   'Rock': ['Nirvana','AC/DC','The Rolling Stones','Red Hot Chili Peppers','Muse','The White Stripes','Oasis','Guns N\' Roses','Metallica','Foo Fighters','Arctic Monkeys','The Killers','Led Zeppelin','Téléphone','Noir Désir','Queen'],
 };
 THEMES['Tout mélangé'] = [...new Set(Object.values(THEMES).filter(Array.isArray).flat())];
+/* Chaque thème pioche dans des playlists Deezer trouvées par ces mots-clés (les playlists officielles de Deezer en priorité).
+   La liste d'artistes ci-dessus ne sert plus qu'en secours, si la recherche de playlists ne donne rien. */
+const THEME_Q = {
+  'Hits du moment': ['Top France', 'Hits du moment', 'Top Monde'],
+  'Années 80': ['Années 80', '80s Hits', 'Tubes des années 80'],
+  'Années 2000': ['Années 2000', '2000s Hits', 'Tubes des années 2000'],
+  'Rap FR': ['Rap français', 'Classiques du rap français', 'Rap FR hits'],
+  'Chanson française': ['Chanson française', 'Variété française', 'Classiques de la chanson française'],
+  'Rock': ['Rock classics', 'Rock legends', 'Rock 2000s'],
+};
+THEME_Q['Tout mélangé'] = Object.values(THEME_Q).flat();
 
 const S = { theme: 'Années 80', count: 5, tracks: [], teams: [{name:'Équipe 1',score:0},{name:'Équipe 2',score:0}], used: new Set(), playlists: [] };
 const plCache = {};
@@ -392,28 +404,37 @@ async function draw(){
       if (picks.length < n) { // playlist avec trop peu d'artistes différents : on autorise un même artiste deux fois
         pool.forEach(t => take(t, true));
       }
-    } else if (th === 'chart') {
-      const pool = shuffle([...await getChart()]);
-      pool.filter(t => !S.used.has('dz'+t.id)).forEach(take);
-      pool.forEach(take); // si on a déjà tout joué, on accepte des morceaux déjà entendus
     } else {
-      const byArtist = {};
-      for (const a of shuffle([...th])) {
-        if (picks.length >= n) break;
-        let d;
-        try { d = await dzRetry('search/track?order=RANKING&limit=25&q=' + encodeURIComponent('artist:"' + a + '"')); }
-        catch(e) { if (e.message === 'network') throw e; continue; }
-        const list = (d.data || []).filter(t => t.preview);
-        const exact = list.filter(t => norm(t.artist?.name) === norm(a));
-        const close = list.filter(t => norm(t.artist?.name).includes(norm(a)) || norm(a).includes(norm(t.artist?.name)));
-        const pool = (exact.length ? exact : close).slice(0, 10);
-        byArtist[a] = pool;
-        const fresh = pool.filter(t => !S.used.has('dz'+t.id));
-        const src = fresh.length ? fresh : pool;
-        if (src.length) take(src[Math.random()*src.length|0]);
+      let pool = [];
+      try { pool = await themePool(S.theme); } catch(e) { if (e.message === 'network') throw e; }
+      if (th === 'chart') { try { pool = pool.concat(await getChart()); } catch(e) {} }
+      if (pool.length >= n * 3) {
+        pool = shuffle([...pool]);
+        pool.filter(t => !S.used.has('dz'+t.id)).forEach(take);
+        pool.forEach(take); // tout a déjà été joué : on accepte des morceaux déjà entendus
+      } else if (th === 'chart') {
+        const pool = shuffle([...await getChart()]);
+        pool.filter(t => !S.used.has('dz'+t.id)).forEach(take);
+        pool.forEach(take); // si on a déjà tout joué, on accepte des morceaux déjà entendus
+      } else {
+        const byArtist = {};
+        for (const a of shuffle([...th])) {
+          if (picks.length >= n) break;
+          let d;
+          try { d = await dzRetry('search/track?order=RANKING&limit=25&q=' + encodeURIComponent('artist:"' + a + '"')); }
+          catch(e) { if (e.message === 'network') throw e; continue; }
+          const list = (d.data || []).filter(t => t.preview);
+          const exact = list.filter(t => norm(t.artist?.name) === norm(a));
+          const close = list.filter(t => norm(t.artist?.name).includes(norm(a)) || norm(a).includes(norm(t.artist?.name)));
+          const pool = (exact.length ? exact : close).slice(0, 10);
+          byArtist[a] = pool;
+          const fresh = pool.filter(t => !S.used.has('dz'+t.id));
+          const src = fresh.length ? fresh : pool;
+          if (src.length) take(src[Math.random()*src.length|0]);
+        }
+        // Pas assez d'artistes disponibles : on complète avec le top Deezer
+        if (picks.length < n) { try { shuffle([...await getChart()]).forEach(take); } catch(e) {} }
       }
-      // Pas assez d'artistes disponibles : on complète avec le top Deezer
-      if (picks.length < n) { try { shuffle([...await getChart()]).forEach(take); } catch(e) {} }
     }
     if (!picks.length) throw new Error('empty');
     S.tracks = [...locked]; picks.forEach(addTrack);
@@ -423,15 +444,37 @@ async function draw(){
 }
 
 /* ---------- Playlists Deezer ---------- */
-async function playlistTracks(id){
-  if (plCache[id]) return plCache[id];
+const themeCache = {};
+async function themePool(name){
+  if (themeCache[name]) return themeCache[name];
+  let qs = THEME_Q[name] || [];
+  if (name === 'Tout mélangé') qs = shuffle([...qs]).slice(0, 6);
+  const ids = new Set(), pool = new Map();
+  for (const q of qs) {
+    let d;
+    try { d = await dzRetry('search/playlist?limit=15&q=' + encodeURIComponent(q)); }
+    catch(e) { if (e.message === 'network') throw e; continue; }
+    const list = (d.data || []).filter(p => !ids.has(p.id) && (p.nb_tracks || 0) >= 25);
+    const official = list.filter(p => /deezer/i.test(p.user?.name || ''));
+    const p = official[0] || list[0]; if (!p) continue;
+    ids.add(p.id);
+    try { for (const t of await playlistTracks(p.id, 400)) pool.set(t.id, t); }
+    catch(e) { if (e.message === 'network') throw e; }
+  }
+  const all = [...pool.values()];
+  if (all.length) themeCache[name] = all;
+  return all;
+}
+async function playlistTracks(id, max = 2000){
+  const key = id + ':' + max;
+  if (plCache[key]) return plCache[key];
   const all = [];
-  for (let i = 0; i < 2000; i += 100) {
+  for (let i = 0; i < max; i += 100) {
     const d = await dzRetry(`playlist/${id}/tracks?limit=100&index=${i}`);
     all.push(...(d.data || []).filter(t => t.preview && t.readable !== false));
     if (!d.next) break;
   }
-  return plCache[id] = all;
+  return plCache[key] = all;
 }
 async function addPlaylist(id){
   const box = $('plres'); box.textContent = 'Chargement de la playlist…';
@@ -605,6 +648,7 @@ function startGame(){
     return Object.assign({}, t, { a, color: COLORS[i%COLORS.length], found: null });
   });
   tracks.forEach(t => t.key.startsWith('dz') && S.used.add(t.key));
+  saveUsed();
   G = { tracks, t: 0, paused: false, last: performance.now(), done: false, rp: S.teams.map(() => 0) };
   $('setup').style.display = 'none'; $('game').style.display = 'block'; document.body.classList.add('ingame');
   scrollTo(0, 0);
@@ -800,11 +844,18 @@ $('filebtn').onclick = () => $('files').click();
 $('files').onchange = e => { addFiles(e.target.files); e.target.value = ''; };
 $('start').onclick = startGame;
 
-/* ---------- Mémoire (équipes, scores, thème) ---------- */
+/* ---------- Mémoire (équipes, scores, thème, morceaux déjà joués) ---------- */
+function saveUsed(){
+  try { localStorage.setItem('multiblind-used', JSON.stringify([...S.used].slice(-1500))); } catch(e){}
+  const b = $('forget'); b.hidden = !S.used.size; b.textContent = `Oublier les morceaux déjà joués (${S.used.size})`;
+}
+$('forget').onclick = () => { S.used.clear(); saveUsed(); };
 function save(){ try { localStorage.setItem('multiblind', JSON.stringify({theme:S.theme,count:S.count,teams:S.teams,playlists:S.playlists})); } catch(e){} }
 function boot(d){
   try { d = d && d.teams ? d : JSON.parse(localStorage.getItem('multiblind') || 'null'); } catch(e){}
   if (d) { if (Array.isArray(d.playlists)) S.playlists = d.playlists.filter(p => p && /^\d+$/.test(p.id)); if (isTheme(d.theme)) S.theme = d.theme; if (d.count) S.count = d.count; if (Array.isArray(d.teams) && d.teams.length) S.teams = d.teams; }
+  try { JSON.parse(localStorage.getItem('multiblind-used') || '[]').forEach(k => S.used.add(k)); } catch(e){}
+  saveUsed();
   renderThemes();
   $('count').value = S.count;
   renderTeams(); renderList();
