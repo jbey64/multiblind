@@ -194,6 +194,11 @@ dialog h2{font-size:24px;font-weight:800;margin-bottom:6px}
 .endbtns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 .endbtns .gold{font-size:18px;padding:12px 26px}
 
+.credit{display:flex;align-items:center;justify-content:center;gap:12px;margin:34px 0 4px;color:var(--mute);font-size:14px;text-decoration:none}
+.credit img{height:44px;width:auto;opacity:.85;transition:opacity .2s}
+.credit:hover img{opacity:1}
+.endin .credit{margin-top:30px}
+.endin .credit img{height:36px}
 @media (max-width:760px){.gbar{grid-template-columns:1fr}.gbar .marquee{justify-self:center}.ctrls{justify-content:center}.slot{min-height:200px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.eq i{height:55%}}
 </style>
@@ -256,6 +261,7 @@ dialog h2{font-size:24px;font-weight:800;margin-bottom:6px}
       <button class="gold" id="start" disabled>Lancer le brouhaha ▶</button>
     </div>
   </div>
+  <footer class="credit"><span>Un jeu</span><img src="assets/tombey-studio.png" alt="Tombey Studio" width="70" height="44"></footer>
 </section>
 
 <section id="game">
@@ -289,6 +295,7 @@ dialog h2{font-size:24px;font-weight:800;margin-bottom:6px}
       <button class="gold" id="next">Manche suivante</button>
       <button class="ghost" id="seeBoard">Revoir le plateau</button>
     </div>
+    <div class="credit"><img src="assets/tombey-studio.png" alt="Tombey Studio" width="57" height="36"></div>
   </div>
 </div>
 

@@ -2,7 +2,7 @@
 
 Le blind test où **toutes les musiques jouent en même temps**. Au début, c'est un brouhaha. Chaque morceau trouvé quitte le mix, qui devient de plus en plus lisible : à vous de tout retrouver.
 
-Jeu de soirée en équipes, pensé pour être projeté sur une télé ou un ordinateur.
+Jeu de soirée en équipes, pensé pour être projeté sur une télé ou un ordinateur. Un jeu **Tombey Studio**.
 
 ![Icône](icons/icon-192.png)
 
@@ -35,6 +35,7 @@ Jeu de soirée en équipes, pensé pour être projeté sur une télé ou un ordi
 | `manifest.webmanifest` | Nom, couleurs et icônes de l'application installée |
 | `sw.js` | Service worker : cache de l'application pour l'ouverture hors connexion |
 | `icons/` | Icônes de l'application (classique, adaptative Android, Apple) |
+| `assets/tombey-studio.png` | Logo du studio (blanc sur fond transparent) |
 
 Après une modification de `index.html`, la nouvelle version est prise automatiquement dès que l'appareil est en ligne. Si vous ajoutez des fichiers à l'application, ajoutez-les à la liste `SHELL` de `sw.js` et changez le numéro de `CACHE` (`multiblind-v2`…).
 

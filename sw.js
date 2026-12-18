@@ -3,8 +3,8 @@
    - La page est servie « réseau d'abord » : une nouvelle version publiée est prise dès qu'on est en ligne.
    - Les polices Google sont gardées en cache après le premier chargement.
    - Deezer (API, extraits, pochettes) n'est jamais mis en cache : on laisse passer ces requêtes telles quelles. */
-const CACHE = 'multiblind-v1';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './icons/icon.svg'];
+const CACHE = 'multiblind-v2';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png', './icons/icon.svg', './assets/tombey-studio.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
