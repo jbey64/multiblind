@@ -334,8 +334,18 @@ const THEMES = {
   'Rock': ['Nirvana','AC/DC','The Rolling Stones','Red Hot Chili Peppers','Muse','The White Stripes','Oasis','Guns N\' Roses','Metallica','Foo Fighters','Arctic Monkeys','The Killers','Led Zeppelin','Téléphone','Noir Désir','Queen'],
 };
 THEMES['Tout mélangé'] = [...new Set(Object.values(THEMES).filter(Array.isArray).flat())];
-/* Chaque thème pioche dans des playlists Deezer trouvées par ces mots-clés (les playlists officielles de Deezer en priorité).
-   La liste d'artistes ci-dessus ne sert plus qu'en secours, si la recherche de playlists ne donne rien. */
+/* Chaque thème pioche dans des playlists officielles de Deezer (vérifiées en décembre 2026 : 170 à 310 morceaux avec extrait par thème).
+   Si elles ne suffisent plus un jour (playlist supprimée…), on cherche des playlists par mots-clés (THEME_Q),
+   puis en dernier recours on revient à la liste d'artistes ci-dessus. */
+const THEME_PL = {
+  'Hits du moment': [1109890291, 3155776842, 1189520191],                       // Top France, Top Worldwide, Bleu Blanc Hits
+  'Années 80': [867825522, 791349661, 1913763402, 8512471762],                  // 80s Hits, Bleu blanc hits 80, 80s Party Hits, 80s Pop
+  'Années 2000': [248297032, 713806955, 1977689462, 11837091441],               // 00s Hits, Bleu blanc hits 2000, 00s Party Hits, Top Hits 2000
+  'Rap FR': [3272614282, 1182010551, 4676814864, 5175061384, 9563400362, 1701025601], // Rapstars (et années 1990, 2000, 2010, 2020), Hits de Rue
+  'Chanson française': [700895155, 1420459465, 944752975, 821019291, 791349661, 1051470831], // Essentiels chanson / variété française, Bleu blanc hits 60, 70, 80, 90
+  'Rock': [1306931615, 752286631, 8621268482, 1728093421, 1419215845, 847814561], // Rock Essentials, Rock Hits, 80s / 90s / 2000s Rock, Essentiels rock français
+};
+THEME_PL['Tout mélangé'] = Object.values(THEME_PL).flat();
 const THEME_Q = {
   'Hits du moment': ['Top France', 'Hits du moment', 'Top Monde'],
   'Années 80': ['Années 80', '80s Hits', 'Tubes des années 80'],
@@ -447,19 +457,26 @@ async function draw(){
 const themeCache = {};
 async function themePool(name){
   if (themeCache[name]) return themeCache[name];
-  let qs = THEME_Q[name] || [];
-  if (name === 'Tout mélangé') qs = shuffle([...qs]).slice(0, 6);
   const ids = new Set(), pool = new Map();
+  const load = async id => {
+    ids.add(id);
+    try { for (const t of await playlistTracks(id, 400)) pool.set(t.id, t); }
+    catch(e) { if (e.message === 'network') throw e; }
+  };
+  // 1. Les playlists officielles du thème (un tirage de 8 pour « Tout mélangé »)
+  let pls = THEME_PL[name] || [];
+  if (name === 'Tout mélangé') pls = shuffle([...pls]).slice(0, 8);
+  for (const id of pls) await load(id);
+  // 2. En secours : recherche de playlists par mots-clés
+  let qs = pool.size >= 60 ? [] : (THEME_Q[name] || []);
+  if (name === 'Tout mélangé') qs = shuffle([...qs]).slice(0, 6);
   for (const q of qs) {
     let d;
     try { d = await dzRetry('search/playlist?limit=15&q=' + encodeURIComponent(q)); }
     catch(e) { if (e.message === 'network') throw e; continue; }
     const list = (d.data || []).filter(p => !ids.has(p.id) && (p.nb_tracks || 0) >= 25);
     const official = list.filter(p => /deezer/i.test(p.user?.name || ''));
-    const p = official[0] || list[0]; if (!p) continue;
-    ids.add(p.id);
-    try { for (const t of await playlistTracks(p.id, 400)) pool.set(t.id, t); }
-    catch(e) { if (e.message === 'network') throw e; }
+    const p = official[0] || list[0]; if (p) await load(p.id);
   }
   const all = [...pool.values()];
   if (all.length) themeCache[name] = all;
